@@ -2,9 +2,8 @@ name: 选股Pro盘中推送
 
 on:
   schedule:
-    # GitHub Actions用UTC, 北京=UTC+8
-    # 云端低频兜底(本机负责加密扫描+节流推送)
-    # 上午抓涨停: 北京9:45=UTC01:45 / 10:15=UTC02:15
+    # GitHub Actions schedule 用 UTC，北京时间=UTC+8
+    # 上午抓涨停: 北京09:45=UTC01:45 / 北京10:15=UTC02:15
     - cron: '45 1 * * 1-5'
     - cron: '15 2 * * 1-5'
     # 下午抓趋势: 北京14:30=UTC06:30
@@ -16,9 +15,22 @@ on:
         required: true
         default: 'am'
 
+# 防止上一轮未结束时下一轮并发重复推送
+concurrency:
+  group: stockpro-push
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
 jobs:
   push:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TZ: Asia/Shanghai
+      EVENT_NAME: ${{ github.event_name }}
+      MODE_INPUT: ${{ github.event.inputs.mode }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -30,12 +42,5 @@ jobs:
         env:
           PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            MODE="${{ github.event.inputs.mode }}"
-          elif [ "06" -le "02" ]; then
-            MODE="am"
-          else
-            MODE="pm"
-          fi
-          echo "运行模式: "
-          python daily_push.py "$MODE"
+          # 只把 event 参数透传给 Python，模式判断和交易时段保护统一在 Python 里做
+          python daily_push.py --event "$EVENT_NAME" --mode "$MODE_INPUT"
