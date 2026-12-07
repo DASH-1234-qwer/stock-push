@@ -3,8 +3,10 @@ name: 选股Pro盘中推送
 on:
   schedule:
     # GitHub Actions 用 UTC 时间。北京时间 = UTC+8
-    # 上午抓涨停: 北京时间 10:15 = UTC 02:15
-    - cron: '15 2 * * 1-5'
+    # 上午抓涨停(首轮): 北京时间 9:45 = UTC 01:45
+    - cron: '45 1 * * 1-5'
+    # 上午抓涨停(补轮): 北京时间 10:10 = UTC 02:10
+    - cron: '10 2 * * 1-5'
     # 下午抓趋势: 北京时间 14:30 = UTC 06:30
     - cron: '30 6 * * 1-5'
   workflow_dispatch:
@@ -30,7 +32,7 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             MODE="${{ github.event.inputs.mode }}"
-          elif [ "$(date -u +%H%M)" = "0215" ]; then
+          elif [ "$(date -u +%H)" -le "02" ]; then
             MODE="am"
           else
             MODE="pm"
